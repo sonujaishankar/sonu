@@ -4,6 +4,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   ScatterChart, Scatter
 } from 'recharts';
+import ExportButton from './ExportButton';
 
 const COLORS = ['#0EA5E9', '#22C55E', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
 
@@ -80,14 +81,7 @@ const ChartRenderer = ({ type, data, title }) => {
       {title && (
         <div className="flex justify-between items-center mb-6">
           <h3 className="text-sm font-bold text-slate-300 uppercase tracking-wider">{title}</h3>
-          <button 
-            className="p-1.5 hover:bg-slate-700 rounded-lg text-slate-500 hover:text-slate-300 transition-colors"
-            title="Export PNG"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-          </button>
+          <ExportButton type="csv" data={data} filename={title} />
         </div>
       )}
       <div className="h-72 w-full">

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import ChatWindow from '../components/ChatWindow';
 import InputBar from '../components/InputBar';
 import Sidebar from '../components/Sidebar';
+import api from '../services/api';
 
 const ChatPage = () => {
   const [messages, setMessages] = useState([]);
@@ -40,61 +41,61 @@ const ChatPage = () => {
     setMessages(prev => [...prev, userMsg]);
     setIsLoading(true);
 
-    // Simulated Logic for Table vs trend (Chart)
-    setTimeout(() => {
-      let agentMsg;
-      const lowerText = text.toLowerCase();
+    try {
+      // Create a dummy session ID if none exists (in a real app, this should be consistent)
+      const sessionId = localStorage.getItem('dg_session_id') || Date.now().toString();
+      localStorage.setItem('dg_session_id', sessionId);
 
-      if (lowerText.includes('trend') || lowerText.includes('graph') || lowerText.includes('chart')) {
-        // SQL Preview first
-        setMessages(prev => [...prev, {
+      // Call the actual backend API
+      const responseData = await api.sendMessage(text, sessionId);
+
+      const newMessages = [];
+      
+      // 1. If the backend sent SQL, show the SQL block first as its own message
+      if (responseData.sql) {
+        newMessages.push({
           role: 'agent',
-          content: 'Analyzing historical trends...',
+          content: 'Here is the SQL query generated for your request:',
           type: 'sql',
-          data: "SELECT date_trunc('month', date) as name, COUNT(*) as value FROM admissions GROUP BY 1 ORDER BY 1 LIMIT 6;"
-        }]);
-
-        agentMsg = {
-          role: 'agent',
-          content: `Here is the capacity trend based on your query.`,
-          type: 'chart',
-          data: {
-            chartType: 'line',
-            title: 'Patient Admission Trends (Last 6 Months)',
-            series: [
-              { name: 'Jan', value: 400 },
-              { name: 'Feb', value: 300 },
-              { name: 'Mar', value: 600 },
-              { name: 'Apr', value: 800 },
-              { name: 'May', value: 500 },
-              { name: 'Jun', value: 900 }
-            ]
-          }
-        };
-      } else {
-        // Standard SQL + Table
-        setMessages(prev => [...prev, {
-          role: 'agent',
-          content: 'Searching hospital database...',
-          type: 'sql',
-          data: "SELECT id, name as patient, status, room FROM hospital_records WHERE status = 'Active' LIMIT 3;"
-        }]);
-
-        agentMsg = {
-          role: 'agent',
-          content: `Found matching records for patients in current rooms.`,
-          type: 'table',
-          data: [
-            { ID: '101', Patient: 'John Doe', Status: 'Stable', Room: '202' },
-            { ID: '102', Patient: 'Jane Smith', Status: 'Critical', Room: 'ICU-1' },
-            { ID: '103', Patient: 'Mike Ross', Status: 'Recovered', Room: '305' }
-          ]
-        };
+          data: responseData.sql
+        });
       }
 
-      setMessages(prev => [...prev, agentMsg]);
+      // 2. Add the main content message plus any attachments (chart, flowchart, etc.)
+      // We prioritize the chart/data field for the main interactive component
+      let bubbleType = responseData.type || "text";
+      let bubbleData = null;
+
+      if (responseData.chart) {
+        bubbleType = 'chart';
+        bubbleData = responseData.chart;
+      } else if (responseData.flowchart) {
+        bubbleType = 'flowchart';
+        bubbleData = responseData.flowchart;
+      } else if (responseData.data) {
+        // Fallback for generic data (like tables)
+        bubbleData = responseData.data;
+      }
+
+      newMessages.push({
+        role: 'agent',
+        content: responseData.response || "I have processed your query.",
+        type: bubbleType,
+        data: bubbleData
+      });
+
+      setMessages(prev => [...prev, ...newMessages]);
+    } catch (error) {
+      console.error("Backend Error:", error);
+      // Fallback or Error Message
+      setMessages(prev => [...prev, {
+        role: 'agent',
+        content: "I couldn't reach the backend server. Please make sure it's running on port 8000.",
+        type: 'alert'
+      }]);
+    } finally {
       setIsLoading(false);
-    }, 1500);
+    }
   };
 
   const toggleFavorite = (item) => {
